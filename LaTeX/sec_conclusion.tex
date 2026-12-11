@@ -1,0 +1,33 @@
+\section{Conclusions}
+\label{sec:concl}
+
+This paper presented LokiSentry, a lightweight and explainable framework that
+turns the Grafana Loki log-aggregation system from a passive log store into an
+active detector of SSH brute-force attacks for organizations that have logs but
+no security team. By adding three complementary rules---fast, low-and-slow, and
+distributed---on top of Loki, LokiSentry closes the two blind spots of the
+fixed-threshold model used by common tools: an attacker that guesses slowly
+from one host, and one that spreads guessing across many hosts. Every alert is
+accompanied by a plain-language explanation of why it fired, and confirmed
+attackers are blocked automatically with a temporary firewall rule, while
+legitimate users who merely mistype a password are never blocked.
+
+In a reproducible, fully containerized laboratory, LokiSentry was compared
+against a fixed Loki threshold and a Fail2ban-style rule under fast, slow, and
+distributed attacks with legitimate traffic running concurrently. All three
+methods detected the fast attack, but only LokiSentry detected the low-and-slow
+and distributed attacks, raising no false positive against real users and
+using only a few percent CPU and a few hundred mebibytes of memory. These
+results are modest in scope but clear in direction: a small amount of
+explainable logic on top of free, open-source tooling meaningfully improves the
+security posture of a resource-limited organization.
+
+Future work includes validating the approach on real-world logs over a longer
+period, adapting the thresholds automatically to each site's baseline traffic,
+and extending the same pipeline from SSH to other authenticated services such
+as web and mail logins.
+
+\section*{Acknowledgment}
+This work was carried out for the Systems and Networks Administration course at
+An-Najah National University, under the supervision of Dr. Jehad Hamamreh, and
+builds on the open-source Grafana Loki project.

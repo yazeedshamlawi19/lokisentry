@@ -1,0 +1,58 @@
+{
+  "uid": "lokisentry",
+  "title": "LokiSentry — SSH Monitoring",
+  "tags": ["lokisentry", "ssh"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "time": { "from": "now-15m", "to": "now" },
+  "panels": [
+    {
+      "id": 1, "title": "Failed logins per minute (by source IP)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 0 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [ {
+        "refId": "A",
+        "expr": "sum by (src_ip) (count_over_time({job=\"sshd\", status=\"Failed\"} | regexp `from (?P<src_ip>\\S+) port` [1m]))",
+        "legendFormat": "{{src_ip}}"
+      } ]
+    },
+    {
+      "id": 2, "title": "Failed vs accepted (last 15m)",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 8 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        { "refId": "A", "expr": "sum(count_over_time({job=\"sshd\", status=\"Failed\"} [15m]))", "legendFormat": "Failed" },
+        { "refId": "B", "expr": "sum(count_over_time({job=\"sshd\", status=\"Accepted\"} [15m]))", "legendFormat": "Accepted" }
+      ]
+    },
+    {
+      "id": 3, "title": "Top attacking source IPs (15m)",
+      "type": "table",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 8 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [ {
+        "refId": "A", "instant": true,
+        "expr": "topk(10, sum by (src_ip) (count_over_time({job=\"sshd\", status=\"Failed\"} | regexp `from (?P<src_ip>\\S+) port` [15m])))"
+      } ]
+    },
+    {
+      "id": 4, "title": "Distinct failing source IPs (5m)",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 8 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [ {
+        "refId": "A",
+        "expr": "count(sum by (src_ip) (count_over_time({job=\"sshd\", status=\"Failed\"} | regexp `from (?P<src_ip>\\S+) port` [5m])))"
+      } ]
+    },
+    {
+      "id": 5, "title": "Live SSH log", "type": "logs",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 14 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [ { "refId": "A", "expr": "{job=\"sshd\"} |= \"password for\"" } ]
+    }
+  ]
+}
