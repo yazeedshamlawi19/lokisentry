@@ -1,0 +1,11 @@
+Port 22
+PasswordAuthentication yes
+KbdInteractiveAuthentication no
+PermitRootLogin no
+UsePAM no
+UseDNS no
+MaxAuthTries 6
+MaxStartups 100:30:200
+SyslogFacility AUTH
+LogLevel INFO
+PrintMotd no

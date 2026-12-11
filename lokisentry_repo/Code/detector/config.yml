@@ -1,0 +1,46 @@
+# LokiSentry detector configuration
+# All windows are in seconds. Tunable without touching the code.
+
+loki:
+  url: "http://localhost:3100"   # from the host; inside Docker use http://loki:3100
+  job: "sshd"
+  lookback_seconds: 600          # how far back each scan reads
+  scan_interval_seconds: 10      # how often the detector runs a scan
+
+# Fast attack: a single IP failing many times in a short burst.
+# Mirrors what a volume-threshold tool (e.g. Fail2ban default) would catch.
+fast:
+  window_seconds: 120
+  min_failures: 8
+
+# Slow attack: a single IP that stays BELOW the fast threshold but keeps
+# failing over a long period. This is the "low-and-slow" case a fixed
+# per-window threshold misses.
+slow:
+  window_seconds: 1800           # 30 minutes
+  min_failures: 6                # fewer than fast.min_failures on purpose
+  min_spread_seconds: 300        # attempts must span at least this long
+
+# Distributed attack: many IPs each staying low, but together abnormal.
+# Flags the group when the number of distinct failing IPs in the window
+# is far above the quiet-time baseline.
+distributed:
+  window_seconds: 300
+  min_sources: 6                 # distinct IPs failing together
+  max_fails_per_source: 5        # each one stays low (so fast rule misses them)
+  baseline_sigma: 3.0            # how many std-devs above baseline counts as abnormal
+
+# Scoring: each failure adds to an IP's score; it decays over time so an
+# IP that stops is forgiven. Score only ranks severity; the rules above
+# decide whether to alert.
+scoring:
+  points_per_failure: 10
+  points_per_invalid_user: 5     # unknown usernames are more suspicious
+  half_life_seconds: 900
+
+# Response: block an offending IP for a while, then automatically release it.
+response:
+  enabled: true
+  block_seconds: 900
+  whitelist:                     # never block these (admin / known hosts)
+    - "172.30.0.20"

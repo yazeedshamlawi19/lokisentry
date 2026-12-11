@@ -1,0 +1,84 @@
+\section{Problem Statement and Proposed Method}
+\label{sec:method}
+
+\subsection{Why a Single Threshold Is Not Enough}
+The de-facto defense, Fail2ban, bans a source after $m$ failures within a
+sliding window of $t$ seconds (its default SSH jail uses $m=5$, $t=600$\,s)
+\cite{fail2ban}. Equivalently, it raises an alert for a source IP $s$ when
+\begin{equation}
+  \max_{\tau} \; \big|\{\,e : e.\mathrm{ip}=s,\; e.\mathrm{status}=\text{Failed},\;
+  \tau \le e.t \le \tau+t\,\}\big| \;\ge\; m .
+  \label{eq:threshold}
+\end{equation}
+Inequality~\eqref{eq:threshold} is blind to two cases. If a single source
+keeps its rate below $m/t$, the left-hand side never reaches $m$
+(low-and-slow). If the guessing is split across $k$ sources that each stay
+below $m$, every individual source fails the test even though the campaign
+issues up to $k(m-1)$ guesses (distributed). LokiSentry adds one detector for
+each blind spot and keeps a fast detector for the easy case.
+
+\subsection{Three Complementary Detectors}
+Let $F_s(w)$ be the number of failed logins from source $s$ in the most recent
+$w$ seconds, and let the detector run every few seconds over a short history.
+
+\paragraph{Fast} Flag any source whose burst exceeds a volume limit:
+\begin{equation}
+  F_s(w_f) \ge N_f , \qquad (w_f=120\text{\,s},\; N_f=8).
+\end{equation}
+
+\paragraph{Low-and-slow} Flag a source that accumulates enough failures over a
+long horizon while never tripping the fast rule, and whose attempts are
+genuinely spread out:
+\begin{equation}
+  F_s(w_s) \ge N_s \;\wedge\; \mathrm{span}(s) \ge \sigma \;\wedge\;
+  \max_{\tau} F_s^{[\tau,\tau+w_f]} < N_f ,
+\end{equation}
+with $w_s=1800$\,s, $N_s=6$, and minimum span $\sigma=300$\,s. The last
+conjunct guarantees the fast and slow detectors never both report the same
+burst.
+
+\paragraph{Distributed} Flag a group when many low-profile sources act
+together. Let $L$ be the set of sources with $1 \le F_s(w_d) \le c$ (each one
+below the per-source cap $c=5$). Raise a group alert when
+\begin{equation}
+  |L| \ge \max\!\big(N_d,\; \mu_b + \lambda\,\sigma_b\big),
+\end{equation}
+where $w_d=300$\,s, $N_d=6$, and $(\mu_b,\sigma_b)$ is the mean and standard
+deviation of the distinct-source count observed during quiet operation, with
+$\lambda=3$. In words: the number of distinct low-volume attackers must exceed
+both a floor and a statistical baseline.
+
+\subsection{Protecting Legitimate Users}
+A naive version of the slow and distributed rules would flag an employee who
+mistypes a password several times. LokiSentry removes this false positive with
+a simple, defensible rule: any source that also authenticates
+successfully within the window is a legitimate user and is excluded from the
+slow and distributed source sets. An attacker who is still guessing has, by
+definition, not succeeded, so this exclusion costs no detection power while
+eliminating the most common benign alert.
+
+\subsection{Explainable Alerts and Scoring}
+Every alert carries a plain-language reason---which rule fired, the sources
+involved, the counts, and the usernames tried---so that an administrator
+without security training can understand and justify acting on it
+(Fig.~\ref{fig:flow}). In parallel, each source is given a severity
+score that adds points per failure (with extra weight for attempts
+against non-existent usernames) and decays exponentially with a configurable
+half-life, so an attacker that stops is gradually forgiven. The score only
+ranks offenders for the operator; the rules above decide whether to alert.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.84\columnwidth]{fig_flowchart.pdf}
+  \caption{Detection logic. Each scan excludes sources that logged in
+  successfully, then tests the fast, slow, and distributed rules in turn; a
+  match yields an explained alert and a temporary block.}
+  \label{fig:flow}
+\end{figure}
+
+\subsection{Mitigation}
+When a source is confirmed, LokiSentry inserts a temporary drop rule for it
+using the Linux \texttt{nftables} firewall~\cite{nftables} on the protected
+server, with an automatic timeout so that a source is released after a set
+period rather than banned forever. A configurable whitelist ensures known-good
+hosts are never blocked.
