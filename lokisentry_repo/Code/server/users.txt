@@ -1,5 +1,0 @@
-reception:Lab-Reception-71
-nurse:Lab-Nurse-82
-doctor:Lab-Doctor-93
-pharmacy:Lab-Pharmacy-64
-itadmin:Lab-ItAdmin-55
